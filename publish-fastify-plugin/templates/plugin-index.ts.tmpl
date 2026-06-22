@@ -1,0 +1,18 @@
+// A 项目 src/plugin/index.ts — 把 core 的业务能力注册成 Fastify routes
+//
+// 关键约束:
+//   - 不要在 plugin 里 import 具体的 db client (pg / mysql / sqlite)
+//   - 不要在 plugin 里读 process.env
+//   - 所有外部依赖通过 APluginOptions 注入
+
+import type { FastifyPluginAsync } from "fastify";
+import type { APluginOptions } from "./types";
+
+export const aPlugin: FastifyPluginAsync<APluginOptions> = async (app, opts) => {
+  // 把 options 挂到 decorator 上,让 routes 拿得到
+  app.decorate("aOpts", opts);
+
+  // 注册 routes — 这里可以 lazy import,避免启动时全量加载
+  const { registerRoutes } = await import("./routes");
+  await app.register(registerRoutes, { prefix: opts.prefix });
+};

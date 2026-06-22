@@ -1,0 +1,56 @@
+{
+  "skill_name": "publish-fastify-plugin",
+  "evals": [
+    {
+      "id": 1,
+      "name": "scaffold-new-publisher",
+      "prompt": "我要新建一个本地桌面 app + 云端 SaaS 双端复用业务逻辑的项目。本地端用 Fastify + sqlite,云端用 Fastify + postgres + S3。业务核心是任务管理 (task CRUD + 文件附件)。帮我把这个 A 项目 (发布插件的一方) 起好骨架,目录结构、关键文件 (package.json、tsup.config.ts、plugin types、local entry) 都给出来。",
+      "expected_output": "应生成三层结构: core/ + plugin/ + local/。应包含 package.json (带 exports map)、tsup.config.ts (三 entry)、plugin/types.ts (ADatabase/AStorage/AAuth 接口 + APluginOptions)、local/main.ts (本地 adapter)。local/main.ts 不应出现在 package.json 的 exports 里。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "refactor-existing-monolith",
+      "prompt": "我手上有一个现成的 Fastify 项目,现在要让另一个云端项目复用它的业务逻辑。项目根在 ./legacy-task-service/。给我一份改造计划,讲清楚怎么把它改成发布插件的方式,以及每一步的检查点。",
+      "expected_output": "应输出分步迁移路径 (Step 1 内部拆三层 → Step 2 发布 npm → Step 3 B 切包),每步给出可验证的中间状态。应包含识别三层的方法、adapter 接口抽取、验收 grep 命令 (core 里不应有 fastify / pg / process.env)。应提醒不要同时改 A 和 B。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "consumer-side-wiring",
+      "prompt": "我在 B 项目里,刚 npm install 了 @your-org/a-server,现在要在 B 的云端 server 入口里用这个插件。我的 postgres client 是 postgres-js,S3 用 aws-sdk。我应该怎么写?",
+      "expected_output": "应展示 B 写一个 adapter 文件 (postgres 实现 ADatabase、S3 实现 AStorage) + 一个新的 server entry,register aPlugin 传入 cloud adapter。应明确指出不要复用 A 的 adapter 实现,不要 import 'pg' / 'aws-sdk' 在 plugin 里,fastify 必须是 peerDependency。",
+      "files": []
+    }
+  ],
+  "assertions": [
+    {
+      "eval_id": 1,
+      "checks": [
+        "目录结构包含 core/、plugin/、local/ 三层",
+        "package.json 的 exports 不包含 ./local (local 不应被发布)",
+        "tsup.config.ts 的 entry 包含至少三个入口 (index/plugin/core)",
+        "plugin/types.ts 中 APluginOptions 字段以接口形式声明 db/storage/auth,而非 connectionString",
+        "package.json 把 fastify 列在 peerDependencies 里,而非 dependencies"
+      ]
+    },
+    {
+      "eval_id": 2,
+      "checks": [
+        "计划里明确分三步走 (内部拆 → 发包 → B 切)",
+        "提到 core/ 不能 import fastify / pg / process.env",
+        "提到 A 必须先稳定 (本地 dev 跑通) 再动 B",
+        "提到 adapter 接口应在 core/types.ts 定义"
+      ]
+    },
+    {
+      "eval_id": 3,
+      "checks": [
+        "在 B 写 adapter 文件实现 ADatabase / AStorage 接口",
+        "server entry 中 register aPlugin 传入 cloud adapter (postgresDb / s3Storage)",
+        "指出不应在 plugin 里直接 import aws-sdk 或 pg",
+        "auth.enabled = true 且传入 getUserFromJwt"
+      ]
+    }
+  ]
+}

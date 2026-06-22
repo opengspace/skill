@@ -1,0 +1,53 @@
+// A 项目 local/main.ts — A 自己用的 server 入口
+//
+// 这个文件只属于 A。它不会被发布到 npm。
+// 它负责:
+//   1. 在 A 的本地环境里构造具体的 adapter (sqlite, filesystem, no-auth)
+//   2. 用本地 adapter 调用 aPlugin
+//
+// B 项目会在自己的 repo 里写一个对应的 cloud/main.ts,结构一样,只是 adapter 不同。
+
+import Fastify from "fastify";
+import { aPlugin } from "../plugin";
+import type { ADatabase, AStorage } from "../plugin/types";
+
+// 这些是本地实现 — 文件、sqlite,没有任何鉴权
+const localDb: ADatabase = {
+  async query() {
+    // sqlite implementation
+    return [];
+  },
+  async transaction<T>(fn: () => Promise<T>) {
+    return fn();
+  },
+};
+
+const localStorage: AStorage = {
+  async upload(file: Buffer, key?: string) {
+    const k = key ?? `local-${Date.now()}`;
+    // write to disk
+    return k;
+  },
+  async getUrl(k: string) {
+    return `/local-storage/${k}`;
+  },
+};
+
+async function main() {
+  const app = Fastify({ logger: true });
+
+  await app.register(aPlugin, {
+    prefix: "/api/a",
+    mode: "local",
+    db: localDb,
+    storage: localStorage,
+    auth: { enabled: false },
+  });
+
+  await app.listen({ port: 3000 });
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

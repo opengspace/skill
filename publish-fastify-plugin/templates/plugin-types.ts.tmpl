@@ -1,0 +1,50 @@
+// A 项目 plugin/types.ts — 这是和消费方之间的契约,要稳定
+//
+// 设计原则:
+//   1. 只接受「接口」,不接受具体的客户端 (PgClient / S3Client / MongoClient)
+//   2. 不接受 connectionString / apiKey / jwtSecret 这类敏感配置 — 由 host 在自己环境里处理
+//   3. mode 字段只允许在「基础设施适配」层面分支,不要在业务逻辑里 if (mode === "cloud")
+
+import type { FastifyRequest } from "fastify";
+
+// ---- 适配器接口,定义在 core 里,这里只是 re-export ----
+export interface ADatabase {
+  query<T = unknown>(sql: string, params?: unknown[]): Promise<T[]>;
+  transaction<T>(fn: () => Promise<T>): Promise<T>;
+}
+
+export interface AStorage {
+  upload(file: Buffer, key?: string): Promise<string>;
+  getUrl(key: string): Promise<string>;
+}
+
+export interface AAuth {
+  enabled: boolean;
+  getUser?(req: FastifyRequest): Promise<AUser>;
+}
+
+export interface AUser {
+  id: string;
+  name: string;
+}
+
+// ---- 插件 Options ----
+export type APluginOptions = {
+  prefix?: string;
+
+  // 让 plugin 能感知「本地 / 云端」,但只用于适配器切换
+  // 业务逻辑差异不该出现在这里 — 那是另一个产品
+  mode: "local" | "cloud";
+
+  db: ADatabase;
+  storage?: AStorage;
+  redis?: unknown; // 故意松散:消费方实现一个最小的 redis-like 即可
+  logger?: unknown;
+
+  auth?: AAuth;
+};
+
+// 给消费方用的类型守卫
+export function isCloudMode(opts: APluginOptions): opts is APluginOptions & { mode: "cloud" } {
+  return opts.mode === "cloud";
+}

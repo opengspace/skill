@@ -1,0 +1,12 @@
+import { defineConfig } from "tsup";
+
+export default defineConfig({
+  // 只导出 public surface;local/main.ts 不在 entry 里,因此不会被打进 dist
+  entry: ["src/index.ts", "src/plugin/index.ts", "src/core/index.ts"],
+  format: ["esm", "cjs"],
+  dts: true,
+  clean: true,
+  sourcemap: true,
+  // 把 fastify 列为 external,不要打进 bundle
+  external: ["fastify"],
+});
